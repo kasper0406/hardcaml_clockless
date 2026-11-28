@@ -477,7 +477,7 @@ def tag_lag(sdf):
             sx = sdf.arcs[m][("S", "X")]
             wire = next(d for load, d in sdf.fanout[m + "/X"] if load == f + "/D")
             pick = min if k == 0 else max
-            return at(m + "/S", k, edge) + pick(x[k] for x in sx if x) + pick(x[k] for x in wire if x)
+            return at(m + "/S", k, edge) + pick(x[k] for x in sx if x) + wire[0][k]
 
         def check(f, kind):
             return max(v for key, v in sdf.checks[f].items() if key[0] == kind)
@@ -694,9 +694,9 @@ def main():
         k = args.index("--spef")
         spef = args[k + 1]
         del args[k:k + 2]
+    sdf = Sdf(args[0])
     if len(args) != 2:
         raise SystemExit(__doc__)
-    sdf = Sdf(args[0])
     loop = Sdf(args[1])
     res = {"ring": ring(sdf, loop), "capture": capture(sdf), "vernier": vernier(sdf),
            "ring_margins": ring_margins(sdf, loop), "tag_lag": tag_lag(sdf)}

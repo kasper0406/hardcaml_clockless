@@ -943,8 +943,6 @@ and update_seq t c s =
   then set_iq 0
   else if pre = 1
   then set_iq 1
-  else if clr = vx && pre = vx
-  then set_iq vx
   else if clr = vx || pre = vx
   then (
     let target = if clr = vx then 0 else 1 in

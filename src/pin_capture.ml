@@ -1146,10 +1146,9 @@ module Make (C : Config) (R : Ring.S) = struct
       let bw = num_bits_to_represent pins + 1 in
       let balance = wire bw in
       let unconfirmed = wire pins in
-      let en_lv_stable = ((lv ^: lv_p) &: en) ==:. 0 in
-      let en_ec_mask = concat_lsb (List.init pins ~f:(fun i -> repeat en.:(i) ~count:2)) in
-      let en_ec_stable = ((ec ^: ec_p) &: en_ec_mask) ==:. 0 in
-      let all_stable = en_lv_stable &: en_ec_stable &: (guard ==:. 0) in
+      let all_stable =
+        lv ==: lv_p &: (ec ==: ec_p) &: (guard ==:. 0)
+      in
       let balance_check = do_check &: all_stable in
       let attributed = popcount (changed |: reconfig) in
       let balance_read =
@@ -1169,12 +1168,9 @@ module Make (C : Config) (R : Ring.S) = struct
       let untimed = level_bad <>:. 0 in
       (* Guard release: timer expired and the FIFO drained. *)
       let release = do_check &: (guard_timer ==:. 0) &: (guard <>:. 0) in
-      (* Resync: pointers, merged level and active (enabled or guarded) pin
-         levels stable for two samples. Disabled, unguarded pins are ignored
-         so continuous activity on them cannot wedge resync. *)
-      let active_lv_stable = ((lv ^: lv_p) &: (en |: guard)) ==:. 0 in
+      (* Resync: pointers, merged level and levels stable for two samples. *)
       let stable_all =
-        wr ==: wr_p &: (wf ==: wf_p) &: (mg ==: mg_p) &: active_lv_stable &: valid_r &: valid_f
+        wr ==: wr_p &: (wf ==: wf_p) &: (mg ==: mg_p) &: (lv ==: lv_p) &: valid_r &: valid_f
       in
       (* a new start (an event in flight found overwritten or implausible)
          wins over completion *)
@@ -1258,9 +1254,8 @@ module Make (C : Config) (R : Ring.S) = struct
          just before it may resolve late in the first synchroniser stage).
          Has the writer reached [index + slots], i.e. reused the slot? *)
       let w_idx = mux2 sc.bank idx_f idx_r in
-      let w_valid = mux2 sc.bank valid_f valid_r in
       let late_ovf =
-        sc.valid &: ~:(sc.untimed) &: w_valid &: (Pointer.sub_mod ~slots w_idx sc.index >:. slots)
+        sc.valid &: ~:(sc.untimed) &: (Pointer.sub_mod ~slots w_idx sc.index >:. slots)
       in
       let sd = { sc with overflow = sc.overflow |: late_ovf; fault = sc.fault |: fault_now } in
       Signal.assign late_ovf_w late_ovf;

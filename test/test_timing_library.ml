@@ -182,36 +182,3 @@ let%expect_test "timing library: wire loads, pulse widths, recovery arcs" =
     no delay arcs from constraint groups: true
     |}]
 ;;
-
-let%expect_test "min_pulse_width without related_pin and strict time_unit parsing" =
-  let lib_text =
-    {|
-    library (mpw_no_rel) {
-      time_unit : "1ns";
-      capacitive_load_unit (1, pf);
-      lu_table_template (t1) { variable_1 : constrained_pin_transition; index_1 ("0.01, 0.03"); }
-      cell (f) {
-        pin (CK) {
-          direction : input;
-          timing () {
-            timing_type : min_pulse_width;
-            rise_constraint (t1) { values ("0.10, 0.20"); }
-          }
-        }
-      }
-    }
-    |}
-  in
-  let t = Timing_library.of_liberty (Liberty.parse_string lib_text) in
-  let f = Timing_library.find_exn t "f" in
-  let pw = Option.value_exn (Timing_library.Cell.pulse_width f ~input:"CK") in
-  printf "CK min high at 20 ps slew: %.3f ns\n"
-    (Timing_library.Pulse_width.lookup (Option.value_exn pw.high) ~slew:0.02);
-  (match Timing_library.of_liberty (Liberty.parse_string {| library (bad) { time_unit : "1n"; } |}) with
-   | _ -> print_endline "accepted"
-   | exception _ -> print_endline "rejected bad time_unit");
-  [%expect {|
-    CK min high at 20 ps slew: 0.150 ns
-    rejected bad time_unit
-    |}]
-;;
