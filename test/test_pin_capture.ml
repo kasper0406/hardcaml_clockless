@@ -644,6 +644,53 @@ let%expect_test "4 slots: a torn write that left its slot's old tag reads as an 
     |}]
 ;;
 
+(* With 2 slots (ptr_range = 6), a slot's three tags modulo 6 are m (current),
+   m + 2 (next write / overwrite) and m + 4 = m - 2 (the slot's previous tag).
+   A torn write that leaves the previous tag m - 2 must be flagged as [torn]
+   (not misclassified as [ovf_tag]) and re-arm the tags; an overwrite tag
+   m + 2 must flag [overflow] and also re-arm the tags. *)
+let%expect_test "2 slots: previous tag m-2 is torn (not overflow), and ovf_tag m+2 re-arms tags" =
+  let edges =
+    List.map [ 40; 60; 80; 100; 120; 160; 180; 220 ] ~f:(fun c ->
+      { Ref.time = (c * spc) + 10; pin = 0 })
+  in
+  let code = Pin_capture.Pointer.code_of_index ~slots:Cfg.slots in
+  (* Edge 4 (c = 121): bank R write m = 2; XOR to leave previous tag code(0).
+     After ptr_reset, edge 5 (c = 161) writes bank F m = 0; edge 6 (c = 181)
+     writes bank R m = 0; XOR to simulate overwrite tag code(2). *)
+  let corrupt_capture c =
+    if c = 121
+    then Some (code 2 lxor code 0, 0)
+    else if c = 181
+    then Some (code 0 lxor code 2, 0)
+    else None
+  in
+  let r = run ~corrupt_capture ~edges ~cycles:280 () in
+  List.iter r.outs ~f:(fun { cycle; ev } ->
+    printf "cycle %3d: changed %x%s%s%s\n" cycle (b ev.changed)
+      (if Bits.to_bool ev.overflow then " OVERFLOW" else "")
+      (if Bits.to_bool ev.fault then " FAULT" else "")
+      (if Bits.to_bool ev.lost then " LOST" else ""));
+  printf "fault %d torn %d overflow %d ptr_resets %d\n" r.counts.(0) r.counts.(8) r.counts.(1)
+    r.ptr_resets;
+  let s = oracle ~edges r in
+  print_endline (Capture_oracle.pp s);
+  print_endline (Capture_oracle.pp_resyncs s);
+  [%expect {|
+    cycle  46: changed 1
+    cycle  66: changed 1
+    cycle  86: changed 1
+    cycle 106: changed 1
+    cycle 126: changed 1 FAULT
+    cycle 166: changed 1 LOST
+    cycle 186: changed 1 OVERFLOW
+    cycle 226: changed 1 LOST
+    fault 1 torn 1 overflow 1 ptr_resets 12
+    edges 8: timed 6, untimed 0, lost+flagged 2, bad+flagged 2 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    resyncs after a loss 2: first event after it marked lost 2, NOT MARKED 0 (D-13)
+    |}]
+;;
+
 (* --- 5. Narrow pulses and cancellations ---------------------------------- *)
 
 let%expect_test "a pulse narrower than the XOR: lost_edge on its pin, no event" =

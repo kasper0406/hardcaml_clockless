@@ -1088,15 +1088,18 @@ module Make (C : Config) (R : Ring.S) = struct
           (List.init ptr_range ~f:(fun m ->
              of_int_trunc ~width:ptr_bits (Pointer.code_of_index ~slots (m + ahead) lxor tag_reset)))
       in
-      (* The tag of a later write to the slot: overwritten before the read
-         (the pointers show it up to two cycles late). With 3 or 4 slots
-         that is also the tag the slot held before, so a torn write that
-         left the whole tag old counts as an overwrite (both resynchronise
-         and re-arm the tags). *)
+      (* The tag of the next write to this slot ([m + slots]): overwritten
+         before the read (the pointers show it up to two cycles late). With 2
+         slots ([ptr_range = 6]), a slot's three tags modulo 6 are [m]
+         (current), [m + 2] (next write / overwrite) and [m + 4 = m - 2] (the
+         slot's previous tag); checking [ahead = 4] here would collide with a
+         torn write that left the slot's whole old tag intact and misclassify
+         it as an overwrite. With 3 or 4 slots ([ptr_range = 2 * slots]),
+         [m + slots = m - slots], so a torn write that left the whole tag old
+         still reads as an overwrite; [ar_cnt] re-arms the tags on every
+         [ovf_tag] for 2, 3 and 4 slots alike. *)
       let ovf_tag =
-        do_read
-        &: (List.init ((ptr_range / slots) - 1) ~f:(fun j -> record.tag ==: tag_of ~ahead:((j + 1) * slots))
-            |> List.reduce_exn ~f:( |: ))
+        do_read &: (record.tag ==: tag_of ~ahead:slots)
         |> fun x -> x -- "ovf_tag"
       in
       let torn = do_read &: ~:ovf_tag &: (record.tag <>: tag_of ~ahead:0) |> fun x -> x -- "torn" in
@@ -1379,8 +1382,7 @@ module Make (C : Config) (R : Ring.S) = struct
         (rc
            (mux2 (ar_cnt <>:. 0) (ar_cnt -:. 1)
               (mux2
-                 (resync &: pointer_bad &: bad_streak |: torn |: implausible_w
-                  |: if slots > 2 then ovf_tag else gnd)
+                 (resync &: pointer_bad &: bad_streak |: torn |: implausible_w |: ovf_tag)
                  (of_int_trunc ~width:3 7) ar_cnt)));
       let ptr_reset = r (clear |: (ar_cnt >:. 4)) -- "ptr_reset" in
       let edge_reset = r clear in
