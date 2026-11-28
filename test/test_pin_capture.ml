@@ -910,7 +910,7 @@ let%expect_test "cells mode: clock_leaf_buffer picks the bank clock leaves' cell
     cap_clkf        sg13cmos5l_inv_1   ( .A(cap_clkdly1__X),
     cap_clkr_leaf0  sg13cmos5l_buf_4   ( .A(cap_clkr__X),
     cap_clkf_leaf8  sg13cmos5l_buf_4   ( .A(cap_clkf__Y),
-    cap_dnode0      sg13cmos5l_buf_1   ( .A(signal_select_86),
+    cap_dnode0      sg13cmos5l_buf_1   ( .A(signal_select_90),
     |}]
 ;;
 
