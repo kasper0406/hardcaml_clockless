@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, fix/pin-capture-netlist-misc ]
+    branches: [ main ]
   pull_request:
   schedule:
     # Nightly run at 03:00 UTC (includes the slow capture_gate smoke tests).
