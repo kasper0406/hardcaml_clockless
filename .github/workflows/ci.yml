@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, "fix/**", "feat/**", "ci/**" ]
+  pull_request:
+
+jobs:
+  ocaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.3"
+          opam-repositories: |
+            janestreet-bleeding: https://github.com/janestreet/opam-repository.git
+            default: https://opam.ocaml.org
+
+      - name: Install dependencies
+        run: opam install . --deps-only --with-test -y
+
+      - name: Build all targets (lib, tests, gate, flow, yosys generators, bench)
+        run: opam exec -- dune build
+
+      - name: Run all expect test suites
+        run: opam exec -- dune runtest --no-buffer
+
+      - name: Smoke-test capture_gate (2-slot and 3-slot, 500 edges/corner)
+        run: |
+          opam exec -- dune exec test/gate/capture_gate.exe -- 500 1 0.1 5.0 2 1k
+          opam exec -- dune exec test/gate/capture_gate.exe -- 500 1 0.1 5.0 3 1k
+
+      - name: Smoke-test ring_bench
+        run: opam exec -- dune exec bench/ring_bench.exe
+
+  python-flow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax check and unit tests for flow scripts
+        run: |
+          python3 -m py_compile test/flow/island_timing.py test/data/make_excerpt.py
+          python3 -m unittest discover -s test/flow -p "test_*.py" -v
