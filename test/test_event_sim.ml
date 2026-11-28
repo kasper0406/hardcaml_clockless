@@ -1660,3 +1660,55 @@ let%expect_test "pre_layout preset; a register that loads X resolves only with r
     reg_resolves_x true: r = V1, resolved 1
     |}]
 ;;
+
+let%expect_test "update_seq: clr=X and pre=X forces Q to X regardless of prior state" =
+  let tl =
+    Timing_library.of_liberty
+      (Liberty.parse_string
+         {|
+library (clr_pre) {
+  time_unit : "1ns";
+  capacitive_load_unit (1,pf);
+  cell (f) {
+    pin (CK) { direction : input; clock : true; capacitance : 0.001; }
+    pin (D) { direction : input; capacitance : 0.001; }
+    pin (CLR) { direction : input; capacitance : 0.001; }
+    pin (PRE) { direction : input; capacitance : 0.001; }
+    pin (Q) { direction : output; function : "IQ"; }
+    ff (IQ, IQN) { clocked_on : "CK"; next_state : "D"; clear : "CLR"; preset : "PRE"; }
+  }
+}
+|})
+  in
+  let circuit =
+    let q =
+      Cell.instantiate tl.library ~cell:"f" ~instance:"ff"
+        [ "CK", Signal.input "clk" 1
+        ; "D", Signal.input "d" 1
+        ; "CLR", Signal.input "clr" 1
+        ; "PRE", Signal.input "pre" 1
+        ]
+        "Q"
+    in
+    Circuit.create_exn ~name:"clr_pre" [ Signal.output "q" q ]
+  in
+  List.iter [ Sim.Value.V0; Sim.Value.V1 ] ~f:(fun init_d ->
+    let sim = Sim.create tl circuit in
+    Sim.set_input sim "clr" V0 ~at:0;
+    Sim.set_input sim "pre" V0 ~at:0;
+    Sim.set_input sim "clk" V0 ~at:0;
+    Sim.set_input sim "d" init_d ~at:0;
+    Sim.set_input sim "clk" V1 ~at:(Sim.of_ns 5.);
+    Sim.run_until sim (Sim.of_ns 8.);
+    let before = Sim.value sim "q" in
+    Sim.set_input sim "clr" X ~at:(Sim.of_ns 10.);
+    Sim.set_input sim "pre" X ~at:(Sim.of_ns 11.);
+    Sim.run_until sim (Sim.of_ns 15.);
+    printf "init=%c -> after clr=X, pre=X: q=%c\n"
+      (Sim.Value.to_char before)
+      (Sim.Value.to_char (Sim.value sim "q")));
+  [%expect {|
+    init=0 -> after clr=X, pre=X: q=x
+    init=1 -> after clr=X, pre=X: q=x
+    |}]
+;;
