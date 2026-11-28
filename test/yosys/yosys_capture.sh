@@ -38,3 +38,4 @@ YS
 sed -n '/Chip area/p;/cells$/,/Chip/p' stat.txt
 survived=$(grep -c . placed.txt || true)
 echo "hand-placed cells in Verilog: $placed; named pin_capture_* after synthesis: $survived"
+if [ "$placed" -eq "$survived" ]; then echo OK; else echo FAILED; exit 1; fi

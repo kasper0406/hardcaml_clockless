@@ -146,6 +146,14 @@ let%expect_test "netlist parser: nets, aliases, buses, escaped names, constants"
   (match Netlist.of_string "module m(a); input a; always @(a) begin end endmodule" with
    | _ -> print_endline "accepted"
    | exception Netlist.Parse_error e -> print_endline e);
+  (* supply0 and supply1 map to constant 0 and constant 1 *)
+  let nl_sup =
+    Netlist.of_string
+      "module m(); supply0 gnd; supply1 vcc; c u (.A(gnd), .B(vcc)); endmodule"
+  in
+  printf "supply0=const0:%b supply1=const1:%b\n"
+    (Option.equal Int.equal (Netlist.find_net nl_sup "gnd") (Some Netlist.const0))
+    (Option.equal Int.equal (Netlist.find_net nl_sup "vcc") (Some Netlist.const1));
   [%expect
     {|
     node0 ring_nand__Y
@@ -153,6 +161,7 @@ let%expect_test "netlist parser: nets, aliases, buses, escaped names, constants"
      A:x B:_2_ Y:y
      A[1]:sampled[0] tdc_sample0 A[0]:1'b1 B:open C[1]:1'b1 C[0]:1'b0
     always in module m: not a gate-level netlist
+    supply0=const0:true supply1=const1:true
     |}]
 ;;
 
