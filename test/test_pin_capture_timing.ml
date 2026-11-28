@@ -190,7 +190,7 @@ let%expect_test "two writes to one bank closer than the select handoff: torn rec
     printf "d %4d ps: torn %d, wrong time flagged %d, unflagged %d\n" r.d_ps r.torn r.wrong_flagged
       r.wrong_unflagged);
   [%expect {|
-    edges 314: timed 71, untimed 0, lost+flagged 243, bad+flagged 176 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    edges 314: timed 61, untimed 0, lost+flagged 253, bad+flagged 182 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
     d 1400 ps: torn 6, wrong time flagged 0, unflagged 0
     d 1500 ps: torn 6, wrong time flagged 0, unflagged 0
     d 1600 ps: torn 6, wrong time flagged 0, unflagged 0
@@ -199,13 +199,13 @@ let%expect_test "two writes to one bank closer than the select handoff: torn rec
     d 1900 ps: torn 6, wrong time flagged 0, unflagged 0
     d 2000 ps: torn 6, wrong time flagged 0, unflagged 0
     d 2100 ps: torn 6, wrong time flagged 0, unflagged 0
-    d 2200 ps: torn 4, wrong time flagged 1, unflagged 0
-    d 2300 ps: torn 4, wrong time flagged 0, unflagged 0
+    d 2200 ps: torn 5, wrong time flagged 1, unflagged 0
+    d 2300 ps: torn 5, wrong time flagged 0, unflagged 0
     d 2400 ps: torn 6, wrong time flagged 0, unflagged 0
     d 2500 ps: torn 6, wrong time flagged 0, unflagged 0
     d 2600 ps: torn 6, wrong time flagged 0, unflagged 0
-    d 2700 ps: torn 3, wrong time flagged 0, unflagged 0
-    d 2800 ps: torn 0, wrong time flagged 0, unflagged 0
+    d 2700 ps: torn 6, wrong time flagged 0, unflagged 0
+    d 2800 ps: torn 1, wrong time flagged 0, unflagged 0
     d 2900 ps: torn 0, wrong time flagged 0, unflagged 0
     d 3000 ps: torn 0, wrong time flagged 0, unflagged 0
     |}]
@@ -246,27 +246,27 @@ let%expect_test "random edges at three corners: attribution, flags, calibrated t
       (String.concat ~sep:" " (List.map r.status ~f:(fun (k, v) -> Printf.sprintf "%s=%d" k v))));
   [%expect {|
     typ  edges 2000: timed 1772, untimed 61, lost+flagged 167, bad+flagged 88 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-         ring 2610 ps (mean bin 76.8 ps, calibrated on a separate run: bins 17..173 ps), delay pin->capture -621 ps
+         ring 2610 ps (mean bin 76.8 ps, calibrated on a separate run: bins 17..173 ps), delay pin->capture -625 ps
          timing: 1772 of 2000 edges validated within 2 ns (88.6%), 0 timed attributions without an estimate
-         single-pin events: 1730, rms 52.3 ps (0.68 bins), p99 129.2 ps, worst 161.1 ps (2.10 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
-         multi-pin events: 42 attributions, rms 436.9 ps, worst 956.6 ps
+         single-pin events: 1728, rms 52.6 ps (0.68 bins), p99 131.4 ps, worst 156.5 ps (2.04 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
+         multi-pin events: 44 attributions, rms 432.4 ps, worst 960.8 ps
          per-pin flag latency: 6 errors covered, max 4 cycles (deadline: end of the first 10-cycle quiet stretch)
          resyncs after a loss 29: first event after it marked lost 29, NOT MARKED 0 (D-13)
-         edge -> event latency, clock edges (first at or after the edge = 1): all 1730 events, min 5, median 5, p99 7, max 9; 5:1357 6:339 7:30 8:1 9:3
+         edge -> event latency, clock edges (first at or after the edge = 1): all 1728 events, min 5, median 5, p99 7, max 9; 5:1357 6:338 7:29 8:1 9:3
            no other edge within 100 ns: 51 events, min 5, median 5, p99 6, max 6; 5:48 6:3
          snapshot race (pin->D before pin->CLK): 1513 isolated edges, min 432 ps, median 501 ps
-         X on outputs: 0; status: capture_fault=1 fault_count=4 overflow=1 overflow_count=36 lost_edge=15 lost_edge_count=7 level_mismatch=15 level_mismatch_count=44 merge_error=15 merge_error_count=7 empty_count=12 stale_count=38 runt_count=6 torn_count=2 implausible=1 implausible_count=10 resyncing=0
-    slow edges 2000: timed 1752, untimed 77, lost+flagged 171, bad+flagged 79 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-         ring 4185 ps (mean bin 123.1 ps, calibrated on a separate run: bins 38..288 ps), delay pin->capture -956 ps
-         timing: 1752 of 2000 edges validated within 2 ns (87.6%), 0 timed attributions without an estimate
-         single-pin events: 1672, rms 80.2 ps (0.65 bins), p99 207.6 ps, worst 259.2 ps (2.11 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
-         multi-pin events: 80 attributions, rms 520.0 ps, worst 1752.5 ps
+         X on outputs: 0; status: capture_fault=1 fault_count=4 overflow=1 overflow_count=36 lost_edge=15 lost_edge_count=7 level_mismatch=15 level_mismatch_count=44 merge_error=15 merge_error_count=7 empty_count=13 stale_count=38 runt_count=6 torn_count=2 implausible=1 implausible_count=10 resyncing=0
+    slow edges 2000: timed 1754, untimed 76, lost+flagged 170, bad+flagged 79 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+         ring 4185 ps (mean bin 123.1 ps, calibrated on a separate run: bins 38..288 ps), delay pin->capture -969 ps
+         timing: 1754 of 2000 edges validated within 2 ns (87.7%), 0 timed attributions without an estimate
+         single-pin events: 1672, rms 84.9 ps (0.69 bins), p99 217.4 ps, worst 264.8 ps (2.15 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
+         multi-pin events: 82 attributions, rms 527.3 ps, worst 1614.9 ps
          per-pin flag latency: 6 errors covered, max 4 cycles (deadline: end of the first 10-cycle quiet stretch)
          resyncs after a loss 29: first event after it marked lost 29, NOT MARKED 0 (D-13)
-         edge -> event latency, clock edges (first at or after the edge = 1): all 1672 events, min 5, median 5, p99 7, max 8; 5:1253 6:385 7:33 8:1
+         edge -> event latency, clock edges (first at or after the edge = 1): all 1672 events, min 5, median 5, p99 7, max 8; 5:1254 6:384 7:33 8:1
            no other edge within 100 ns: 50 events, min 5, median 5, p99 6, max 6; 5:44 6:6
-         snapshot race (pin->D before pin->CLK): 1509 isolated edges, min 672 ps, median 781 ps
-         X on outputs: 0; status: capture_fault=1 fault_count=5 overflow=1 overflow_count=37 lost_edge=7 lost_edge_count=4 level_mismatch=15 level_mismatch_count=58 merge_error=15 merge_error_count=7 empty_count=32 stale_count=31 runt_count=1 torn_count=4 implausible=1 implausible_count=10 resyncing=0
+         snapshot race (pin->D before pin->CLK): 1511 isolated edges, min 672 ps, median 781 ps
+         X on outputs: 0; status: capture_fault=1 fault_count=4 overflow=1 overflow_count=38 lost_edge=7 lost_edge_count=4 level_mismatch=15 level_mismatch_count=58 merge_error=15 merge_error_count=8 empty_count=31 stale_count=32 runt_count=1 torn_count=3 implausible=1 implausible_count=10 resyncing=0
     fast edges 2000: timed 1779, untimed 48, lost+flagged 173, bad+flagged 87 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
          ring 1692 ps (mean bin 49.8 ps, calibrated on a separate run: bins 18..110 ps), delay pin->capture -381 ps
          timing: 1779 of 2000 edges validated within 2 ns (89.0%), 0 timed attributions without an estimate
@@ -302,8 +302,8 @@ let%expect_test "collision window: two pins delta apart, at three corners (Liber
     printf "\n");
   [%expect {|
     typ  edges 468: timed 322, untimed 146, lost+flagged 0, bad+flagged 0 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-         merged into one event up to 575 ps; always separate from 600 ps
-         delta(ps):merged/separate/flagged/other 0:0/0/6/0 25:0/0/6/0 50:0/0/6/0 75:0/0/6/0 100:0/0/6/0 125:0/0/6/0 150:0/0/6/0 175:0/0/6/0 200:0/0/6/0 225:0/0/6/0 250:0/0/6/0 275:0/0/6/0 300:0/0/6/0 325:2/0/4/0 350:3/0/3/0 375:5/0/1/0 400:6/0/0/0 425:6/0/0/0 450:6/0/0/0 475:6/0/0/0 500:5/1/0/0 525:2/4/0/0 550:2/4/0/0 575:1/5/0/0 600:0/6/0/0 700:0/6/0/0 800:0/6/0/0 900:0/6/0/0 1000:0/6/0/0 1100:0/6/0/0 1200:0/6/0/0 1300:0/6/0/0 1400:0/6/0/0 1500:0/6/0/0 1600:0/6/0/0 1700:0/6/0/0 1800:0/6/0/0 1900:0/6/0/0 2000:0/6/0/0
+         merged into one event up to 550 ps; always separate from 575 ps
+         delta(ps):merged/separate/flagged/other 0:0/0/6/0 25:0/0/6/0 50:0/0/6/0 75:0/0/6/0 100:0/0/6/0 125:0/0/6/0 150:0/0/6/0 175:0/0/6/0 200:0/0/6/0 225:0/0/6/0 250:0/0/6/0 275:0/0/6/0 300:0/0/6/0 325:2/0/4/0 350:3/0/3/0 375:5/0/1/0 400:6/0/0/0 425:6/0/0/0 450:5/1/0/0 475:6/0/0/0 500:5/1/0/0 525:2/4/0/0 550:2/4/0/0 575:0/6/0/0 600:0/6/0/0 700:0/6/0/0 800:0/6/0/0 900:0/6/0/0 1000:0/6/0/0 1100:0/6/0/0 1200:0/6/0/0 1300:0/6/0/0 1400:0/6/0/0 1500:0/6/0/0 1600:0/6/0/0 1700:0/6/0/0 1800:0/6/0/0 1900:0/6/0/0 2000:0/6/0/0
     slow edges 468: timed 238, untimed 230, lost+flagged 0, bad+flagged 0 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
          merged into one event up to 900 ps; always separate from 1000 ps
          delta(ps):merged/separate/flagged/other 0:0/0/6/0 25:0/0/6/0 50:0/0/6/0 75:0/0/6/0 100:0/0/6/0 125:0/0/6/0 150:0/0/6/0 175:0/0/6/0 200:0/0/6/0 225:0/0/6/0 250:0/0/6/0 275:0/0/6/0 300:0/0/6/0 325:0/0/6/0 350:0/0/6/0 375:0/0/6/0 400:0/0/6/0 425:0/0/6/0 450:0/0/6/0 475:2/0/4/0 500:2/0/4/0 525:3/0/3/0 550:5/0/1/0 575:5/0/1/0 600:6/0/0/0 700:6/0/0/0 800:3/3/0/0 900:1/5/0/0 1000:0/6/0/0 1100:0/6/0/0 1200:0/6/0/0 1300:0/6/0/0 1400:0/6/0/0 1500:0/6/0/0 1600:0/6/0/0 1700:0/6/0/0 1800:0/6/0/0 1900:0/6/0/0 2000:0/6/0/0
@@ -342,10 +342,10 @@ let%expect_test "slots = 3 and 4 per bank (random edges at typ, counter selectio
   run (module struct let slots = 4 end);
   [%expect {|
     slots 3: typ  edges 2000: timed 1912, untimed 64, lost+flagged 24, bad+flagged 13 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-         ring 2610 ps (mean bin 76.8 ps, calibrated on this run: bins 32..174 ps), delay pin->capture -657 ps
+         ring 2610 ps (mean bin 76.8 ps, calibrated on this run: bins 32..172 ps), delay pin->capture -656 ps
          timing: 1912 of 2000 edges validated within 2 ns (95.6%), 0 timed attributions without an estimate
-         single-pin events: 1856, rms 48.3 ps (0.63 bins), p99 124.2 ps, worst 171.9 ps (2.24 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
-         multi-pin events: 56 attributions, rms 394.1 ps, worst 872.1 ps
+         single-pin events: 1856, rms 48.0 ps (0.63 bins), p99 124.9 ps, worst 174.4 ps (2.27 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
+         multi-pin events: 56 attributions, rms 386.0 ps, worst 869.3 ps
          per-pin flag latency: 8 errors covered, max 5 cycles (deadline: end of the first 12-cycle quiet stretch)
          resyncs after a loss 2: first event after it marked lost 2, NOT MARKED 0 (D-13)
          typ  counter selection: 7 samplers: safe phases A [9, 34+5) B [9, 34+4), s=15, smallest margin 6.2 stages; select handoff >= 750 ps after hold, wavefronts in order: true, clock arrival +-0 ps between writes; ok true
@@ -358,13 +358,13 @@ let%expect_test "slots = 3 and 4 per bank (random edges at typ, counter selectio
               tags: bank r: 48 select changes; tag D after every data D by >= 130 ps (on) / 144 ps (off); margin over setup + hold >= 102 / 91 ps
               tags: bank f: 48 select changes; tag D after every data D by >= 112 ps (on) / 144 ps (off); margin over setup + hold >= 79 / 91 ps
          status: capture_fault=1 fault_count=2 overflow=0 overflow_count=0 lost_edge=15 lost_edge_count=8 level_mismatch=15 level_mismatch_count=46 merge_error=15 merge_error_count=9 empty_count=17 stale_count=28 runt_count=7 torn_count=1 implausible=0 implausible_count=0 resyncing=0
-    slots 4: typ  edges 2000: timed 1914, untimed 71, lost+flagged 15, bad+flagged 7 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-         ring 2610 ps (mean bin 76.8 ps, calibrated on this run: bins 28..155 ps), delay pin->capture -677 ps
-         timing: 1914 of 2000 edges validated within 2 ns (95.7%), 0 timed attributions without an estimate
-         single-pin events: 1851, rms 47.1 ps (0.61 bins), p99 123.4 ps, worst 148.7 ps (1.94 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
-         multi-pin events: 63 attributions, rms 401.4 ps, worst 849.3 ps
-         per-pin flag latency: 8 errors covered, max 5 cycles (deadline: end of the first 14-cycle quiet stretch)
-         resyncs after a loss 2: first event after it marked lost 2, NOT MARKED 0 (D-13)
+    slots 4: typ  edges 2000: timed 1908, untimed 78, lost+flagged 14, bad+flagged 17 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+         ring 2610 ps (mean bin 76.8 ps, calibrated on this run: bins 25..154 ps), delay pin->capture -684 ps
+         timing: 1908 of 2000 edges validated within 2 ns (95.4%), 0 timed attributions without an estimate
+         single-pin events: 1843, rms 48.1 ps (0.63 bins), p99 125.0 ps, worst 154.4 ps (2.01 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
+         multi-pin events: 65 attributions, rms 390.1 ps, worst 816.0 ps
+         per-pin flag latency: 10 errors covered, max 5 cycles (deadline: end of the first 14-cycle quiet stretch)
+         resyncs after a loss 1: first event after it marked lost 1, NOT MARKED 0 (D-13)
          typ  counter selection: 9 samplers: safe phases A [9, 34+5) B [9, 34+4), s=15, smallest margin 6.0 stages; select handoff >= 753 ps after hold, wavefronts in order: true, clock arrival +-0 ps between writes; ok true
               tags: bank r: 48 select changes; tag D after every data D by >= 212 ps (on) / 234 ps (off); margin over setup + hold >= 164 / 164 ps
               tags: bank f: 48 select changes; tag D after every data D by >= 192 ps (on) / 248 ps (off); margin over setup + hold >= 144 / 164 ps
@@ -374,7 +374,7 @@ let%expect_test "slots = 3 and 4 per bank (random edges at typ, counter selectio
          fast counter selection: 9 samplers: safe phases A [9, 34+5) B [9, 34+4), s=15, smallest margin 6.1 stages; select handoff >= 509 ps after hold, wavefronts in order: true, clock arrival +-0 ps between writes; ok true
               tags: bank r: 48 select changes; tag D after every data D by >= 122 ps (on) / 165 ps (off); margin over setup + hold >= 92 / 108 ps
               tags: bank f: 48 select changes; tag D after every data D by >= 121 ps (on) / 156 ps (off); margin over setup + hold >= 106 / 108 ps
-         status: capture_fault=1 fault_count=2 overflow=0 overflow_count=0 lost_edge=15 lost_edge_count=7 level_mismatch=15 level_mismatch_count=51 merge_error=15 merge_error_count=8 empty_count=22 stale_count=26 runt_count=4 torn_count=0 implausible=0 implausible_count=0 resyncing=0
+         status: capture_fault=1 fault_count=1 overflow=0 overflow_count=0 lost_edge=15 lost_edge_count=11 level_mismatch=15 level_mismatch_count=54 merge_error=15 merge_error_count=7 empty_count=25 stale_count=38 runt_count=5 torn_count=0 implausible=0 implausible_count=0 resyncing=0
     |}]
 ;;
 
@@ -515,7 +515,7 @@ let%expect_test "regression, flat 1 fF wires: random edges and counter selection
     slow edges 2000: timed 1779, untimed 60, lost+flagged 161, bad+flagged 69 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
          ring 2542 ps (mean bin 74.8 ps, calibrated on this run: bins 53..143 ps), delay pin->capture -586 ps
          timing: 1779 of 2000 edges validated within 2 ns (89.0%), 0 timed attributions without an estimate
-         single-pin events: 1731, rms 62.7 ps (0.84 bins), p99 158.4 ps, worst 196.0 ps (2.62 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
+         single-pin events: 1731, rms 62.6 ps (0.84 bins), p99 158.5 ps, worst 196.0 ps (2.62 bins), >3 bins 0, >0.5 ns 0, >half a ring period 0
          multi-pin events: 48 attributions, rms 584.9 ps, worst 1725.7 ps
          per-pin flag latency: 6 errors covered, max 4 cycles (deadline: end of the first 10-cycle quiet stretch)
          resyncs after a loss 26: first event after it marked lost 26, NOT MARKED 0 (D-13)

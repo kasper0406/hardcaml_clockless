@@ -1089,10 +1089,18 @@ module Make (C : Config) (R : Ring.S) = struct
              of_int_trunc ~width:ptr_bits (Pointer.code_of_index ~slots (m + ahead) lxor tag_reset)))
       in
       (* The tag of a later write to the slot: overwritten before the read
-         (the pointers show it up to two cycles late). With 3 or 4 slots
-         that is also the tag the slot held before, so a torn write that
-         left the whole tag old counts as an overwrite (both resynchronise
-         and re-arm the tags). *)
+         (the pointers show it up to two cycles late). With 2 slots
+         ([ptr_range = 6]), each slot cycles through three pairwise
+         Hamming-distance-2 tags [T(m)], [T(m + 2)] and [T(m + 4) = T(m - 2)]:
+         no bitwise torn mix can equal [T(m + 2)], while [T(m - 2) = T(m + 4)]
+         is ambiguous between a double overwrite and a torn write that left the
+         whole old tag intact. Policy: treat that ambiguous case as an
+         overwrite (overflow + resync, matching the 3/4-slot policy) rather
+         than raising [capture_fault] under burst overflow, and only re-arm
+         tags on [ovf_tag] when [slots > 2]. With 3 or 4 slots
+         ([ptr_range = 2 * slots]), [m + slots = m - slots], so a torn write
+         that left the whole tag old likewise counts as an overwrite (both
+         resynchronise and re-arm the tags). *)
       let ovf_tag =
         do_read
         &: (List.init ((ptr_range / slots) - 1) ~f:(fun j -> record.tag ==: tag_of ~ahead:((j + 1) * slots))

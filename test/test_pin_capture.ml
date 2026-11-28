@@ -644,6 +644,61 @@ let%expect_test "4 slots: a torn write that left its slot's old tag reads as an 
     |}]
 ;;
 
+(* With 2 slots (ptr_range = 6), a slot's three tags modulo 6 are T(m)
+   (current), T(m + 2) (1-lap overwrite) and T(m + 4) = T(m - 2) (ambiguous:
+   2-lap overwrite or whole old tag from a torn write). Policy: both T(m + 4)
+   and T(m + 2) count as [ovf_tag] (overflow + resync, no [capture_fault] and
+   no pointer reset), while a partial torn mix (not in the slot's tag set)
+   flags [torn] ([capture_fault]) and re-arms the tags via [ptr_reset]. *)
+let%expect_test "2 slots: T(m-2) and T(m+2) flag overflow without ptr_reset; torn mix flags fault and re-arms" =
+  let edges =
+    List.map [ 40; 60; 80; 100; 120; 160; 180; 220; 240; 280 ] ~f:(fun c ->
+      { Ref.time = (c * spc) + 10; pin = 0 })
+  in
+  let code = Pin_capture.Pointer.code_of_index ~slots:Cfg.slots in
+  (* Edge 4 (c = 121): bank R write m = 2; XOR to leave T(0) = T(m - 2) = T(m + 4) -> OVERFLOW.
+     No ptr_reset occurs, so edge 5 (c = 161) writes bank F m = 2 (LOST), and
+     edge 6 (c = 181) writes bank R m = 3; XOR to T(5) = T(m + 2) -> OVERFLOW.
+     Edge 7 (c = 221) writes bank F m = 3 (LOST), and edge 8 (c = 241) writes
+     bank R m = 4; XOR 0b001 to produce a partial torn mix of T(2) and T(4)
+     -> FAULT (torn) + ptr_reset. *)
+  let corrupt_capture c =
+    if c = 121
+    then Some (code 2 lxor code 0, 0)
+    else if c = 181
+    then Some (code 3 lxor code 5, 0)
+    else if c = 241
+    then Some (0b001, 0)
+    else None
+  in
+  let r = run ~corrupt_capture ~edges ~cycles:340 () in
+  List.iter r.outs ~f:(fun { cycle; ev } ->
+    printf "cycle %3d: changed %x%s%s%s\n" cycle (b ev.changed)
+      (if Bits.to_bool ev.overflow then " OVERFLOW" else "")
+      (if Bits.to_bool ev.fault then " FAULT" else "")
+      (if Bits.to_bool ev.lost then " LOST" else ""));
+  printf "fault %d torn %d overflow %d ptr_resets %d\n" r.counts.(0) r.counts.(8) r.counts.(1)
+    r.ptr_resets;
+  let s = oracle ~edges r in
+  print_endline (Capture_oracle.pp s);
+  print_endline (Capture_oracle.pp_resyncs s);
+  [%expect {|
+    cycle  46: changed 1
+    cycle  66: changed 1
+    cycle  86: changed 1
+    cycle 106: changed 1
+    cycle 126: changed 1 OVERFLOW
+    cycle 166: changed 1 LOST
+    cycle 186: changed 1 OVERFLOW
+    cycle 226: changed 1 LOST
+    cycle 246: changed 1 FAULT
+    cycle 286: changed 1 LOST
+    fault 1 torn 1 overflow 2 ptr_resets 9
+    edges 10: timed 7, untimed 0, lost+flagged 3, bad+flagged 3 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    resyncs after a loss 3: first event after it marked lost 3, NOT MARKED 0 (D-13)
+    |}]
+;;
+
 (* --- 5. Narrow pulses and cancellations ---------------------------------- *)
 
 let%expect_test "a pulse narrower than the XOR: lost_edge on its pin, no event" =

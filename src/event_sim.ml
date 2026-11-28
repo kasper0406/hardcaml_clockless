@@ -562,6 +562,31 @@ let go_metastable t c s ~edge_time =
   ignore (push t ~time:resolve_time (Resolve (c, s.gen, resolved)) : int)
 ;;
 
+(* Worst post-edge capture deadline (fs, >= 0) across all possible slews of a
+   future data transition. Hold (and negative setup, i.e. -setup) can grow as
+   data slew shrinks, so computing the deadline from the previous D slew misses
+   fast post-edge hold violations. Each Liberty table is piecewise linear in
+   d_slew, so its maximum over [0, max(index_1, cur_slew)] is attained at 0,
+   a breakpoint in index_1, or cur_slew. *)
+let max_capture_delay t c s ~clock_slew =
+  let f = t.config.corner *. c.factor in
+  let max_tbl ~sign (tb : Timing_library.Table.t) ~cur_slew =
+    let at x = of_ns (sign *. Timing_library.Table.lookup tb x clock_slew *. f) in
+    Array.fold tb.index_1 ~init:(Int.max (at 0.) (at cur_slew)) ~f:(fun acc x -> Int.max acc (at x))
+  in
+  let max_arcs ~sign arcs ~cur_slew =
+    List.fold arcs ~init:0 ~f:(fun acc (a : Timing_library.Arc.t) ->
+      let check acc = function
+        | None -> acc
+        | Some tb -> Int.max acc (max_tbl ~sign tb ~cur_slew)
+      in
+      check (check acc a.rise_constraint) a.fall_constraint)
+  in
+  List.fold s.data_pins ~init:0 ~f:(fun acc (i, setup, hold) ->
+    let cur_slew = t.slew.(c.in_nets.(i)) in
+    Int.max acc (Int.max (max_arcs ~sign:(-1.) setup ~cur_slew) (max_arcs ~sign:1. hold ~cur_slew)))
+;;
+
 let rec capture t c s ~edge_time =
   if (not t.config.metastability) || (not (liberty_mode t)) || List.is_empty s.data_pins
   then (
@@ -569,15 +594,7 @@ let rec capture t c s ~edge_time =
     s.iq <- s.data_fn c.vals)
   else (
     let clock_slew = t.slew.(c.in_nets.(s.clock_pin)) in
-    let apertures =
-      List.map s.data_pins ~f:(fun (i, setup, hold) ->
-        let net = c.in_nets.(i) in
-        let ap v = aperture t c (setup, hold) ~clock_slew ~value:v ~d_slew:t.slew.(net) in
-        snd (ap 1), snd (ap 0))
-    in
-    let max_hold =
-      List.fold apertures ~init:0 ~f:(fun acc (h1, h0) -> Int.max acc (Int.max h1 h0))
-    in
+    let max_hold = max_capture_delay t c s ~clock_slew in
     if edge_time + max_hold > t.now
     then (
       (* hold window still open: decide later *)
@@ -997,7 +1014,7 @@ let process t ev =
     (match c.seq with
      | Some s when s.gen = gen ->
        refresh_vals t c;
-       decide_capture t c s ~edge_time ~clock_slew:t.slew.(c.in_nets.(s.clock_pin));
+       decide_capture t c s ~edge_time ~clock_slew:s.last_edge_slew;
        refresh_vals t c;
        eval_cell_outputs t c ~trig:s.clock_pin ~base:edge_time
      | _ -> ())
