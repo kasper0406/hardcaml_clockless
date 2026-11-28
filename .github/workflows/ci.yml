@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, fix/pin-capture-netlist-misc ]
+  pull_request:
+  schedule:
+    # Nightly run at 03:00 UTC (includes the slow capture_gate smoke tests).
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  ocaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4.1"
+          opam-repositories: |
+            janestreet-bleeding: git+https://github.com/janestreet/opam-repository.git#87ecbc30f3d92fc813c83c76a8f0155f83e8e8c3
+            default: https://opam.ocaml.org
+
+      - name: Restore opam switch dependencies cache
+        id: opam-switch-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: _opam
+          key: opam-switch-${{ runner.os }}-5.4.1-87ecbc30-${{ hashFiles('hardcaml_clockless.opam') }}
+
+      - name: Install dependencies
+        run: opam install . --deps-only --with-test -y
+
+      - name: Save opam switch dependencies cache
+        if: steps.opam-switch-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: _opam
+          key: ${{ steps.opam-switch-cache.outputs.cache-primary-key }}
+
+      - name: Restore dune build cache
+        id: dune-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: _build
+          key: dune-build-${{ runner.os }}-5.4.1-${{ hashFiles('hardcaml_clockless.opam') }}-${{ github.sha }}
+          restore-keys: |
+            dune-build-${{ runner.os }}-5.4.1-${{ hashFiles('hardcaml_clockless.opam') }}-
+
+      - name: Build all targets (lib, tests, gate, flow, yosys generators, bench)
+        id: dune-build
+        run: opam exec -- dune build
+
+      - name: Run all expect test suites
+        run: opam exec -- dune runtest --no-buffer
+
+      - name: Save dune build cache
+        if: always() && steps.dune-build.outcome == 'success' && steps.dune-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: _build
+          key: ${{ steps.dune-cache.outputs.cache-primary-key }}
+
+      - name: Smoke-test capture_gate (2-slot and 3-slot, 500 edges/corner, nightly/manual)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          opam exec -- dune exec test/gate/capture_gate.exe -- 500 1 0.1 5.0 2 1k
+          opam exec -- dune exec test/gate/capture_gate.exe -- 500 1 0.1 5.0 3 1k
+
+      - name: Smoke-test ring_bench
+        run: opam exec -- dune exec bench/ring_bench.exe
+
+  python-flow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax check and unit tests for flow scripts
+        run: |
+          python3 -m py_compile test/flow/island_timing.py test/data/make_excerpt.py
+          if compgen -G "test/flow/test_*.py" > /dev/null; then
+            python3 -m unittest discover -s test/flow -p "test_*.py" -v
+          fi
