@@ -377,9 +377,9 @@ let%expect_test "bursts overflow the banks: flagged, resynchronised, nothing unf
   print_endline (Capture_oracle.pp_resyncs s);
   List.iter (List.take s.errors 10) ~f:print_endline;
   [%expect {|
-    status: fault 1 (12) overflow 1 (2401) lost_edge f (57) level_mismatch f (97) merge_error d (2) empty 243 stale 1105 resyncing 0
-    edges 19682: timed 2700, untimed 138, lost+flagged 16844, bad+flagged 2887 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-    resyncs after a loss 1021: first event after it marked lost 1021, NOT MARKED 0 (D-13)
+    status: fault 0 (0) overflow 1 (2918) lost_edge f (69) level_mismatch f (103) merge_error d (2) empty 301 stale 1333 resyncing 0
+    edges 19682: timed 3163, untimed 153, lost+flagged 16366, bad+flagged 3489 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    resyncs after a loss 1305: first event after it marked lost 1305, NOT MARKED 0 (D-13)
     |}]
 ;;
 
@@ -414,12 +414,12 @@ let%expect_test "shared status counter: each source counts what its pulses repor
   [%expect {|
     bursts:
       Fault           pulses    0 counter   0
-      Overflow        pulses  354 counter 255
+      Overflow        pulses  431 counter 255
       Lost_edge       pulses    9 counter   9
-      Level_mismatch  pulses   20 counter  20
+      Level_mismatch  pulses   21 counter  21
       Merge_error     pulses    1 counter   1
-      Empty           pulses   36 counter  36
-      Stale           pulses  141 counter 141
+      Empty           pulses   48 counter  48
+      Stale           pulses  170 counter 170
       Runt            pulses    0 counter   0
       Torn            pulses    0 counter   0
       Implausible     pulses    0 counter   0
@@ -644,28 +644,34 @@ let%expect_test "4 slots: a torn write that left its slot's old tag reads as an 
     |}]
 ;;
 
-(* With 2 slots (ptr_range = 6), a slot's three tags modulo 6 are m (current),
-   m + 2 (next write / overwrite) and m + 4 = m - 2 (the slot's previous tag).
-   A torn write that leaves the previous tag m - 2 must be flagged as [torn]
-   (not misclassified as [ovf_tag]) and re-arm the tags; an overwrite tag
-   m + 2 must flag [overflow] and also re-arm the tags. *)
-let%expect_test "2 slots: previous tag m-2 is torn (not overflow), and ovf_tag m+2 re-arms tags" =
+(* With 2 slots (ptr_range = 6), a slot's three tags modulo 6 are T(m)
+   (current), T(m + 2) (1-lap overwrite) and T(m + 4) = T(m - 2) (ambiguous:
+   2-lap overwrite or whole old tag from a torn write). Policy: both T(m + 4)
+   and T(m + 2) count as [ovf_tag] (overflow + resync, no [capture_fault] and
+   no pointer reset), while a partial torn mix (not in the slot's tag set)
+   flags [torn] ([capture_fault]) and re-arms the tags via [ptr_reset]. *)
+let%expect_test "2 slots: T(m-2) and T(m+2) flag overflow without ptr_reset; torn mix flags fault and re-arms" =
   let edges =
-    List.map [ 40; 60; 80; 100; 120; 160; 180; 220 ] ~f:(fun c ->
+    List.map [ 40; 60; 80; 100; 120; 160; 180; 220; 240; 280 ] ~f:(fun c ->
       { Ref.time = (c * spc) + 10; pin = 0 })
   in
   let code = Pin_capture.Pointer.code_of_index ~slots:Cfg.slots in
-  (* Edge 4 (c = 121): bank R write m = 2; XOR to leave previous tag code(0).
-     After ptr_reset, edge 5 (c = 161) writes bank F m = 0; edge 6 (c = 181)
-     writes bank R m = 0; XOR to simulate overwrite tag code(2). *)
+  (* Edge 4 (c = 121): bank R write m = 2; XOR to leave T(0) = T(m - 2) = T(m + 4) -> OVERFLOW.
+     No ptr_reset occurs, so edge 5 (c = 161) writes bank F m = 2 (LOST), and
+     edge 6 (c = 181) writes bank R m = 3; XOR to T(5) = T(m + 2) -> OVERFLOW.
+     Edge 7 (c = 221) writes bank F m = 3 (LOST), and edge 8 (c = 241) writes
+     bank R m = 4; XOR 0b001 to produce a partial torn mix of T(2) and T(4)
+     -> FAULT (torn) + ptr_reset. *)
   let corrupt_capture c =
     if c = 121
     then Some (code 2 lxor code 0, 0)
     else if c = 181
-    then Some (code 0 lxor code 2, 0)
+    then Some (code 3 lxor code 5, 0)
+    else if c = 241
+    then Some (0b001, 0)
     else None
   in
-  let r = run ~corrupt_capture ~edges ~cycles:280 () in
+  let r = run ~corrupt_capture ~edges ~cycles:340 () in
   List.iter r.outs ~f:(fun { cycle; ev } ->
     printf "cycle %3d: changed %x%s%s%s\n" cycle (b ev.changed)
       (if Bits.to_bool ev.overflow then " OVERFLOW" else "")
@@ -681,13 +687,15 @@ let%expect_test "2 slots: previous tag m-2 is torn (not overflow), and ovf_tag m
     cycle  66: changed 1
     cycle  86: changed 1
     cycle 106: changed 1
-    cycle 126: changed 1 FAULT
+    cycle 126: changed 1 OVERFLOW
     cycle 166: changed 1 LOST
     cycle 186: changed 1 OVERFLOW
     cycle 226: changed 1 LOST
-    fault 1 torn 1 overflow 1 ptr_resets 12
-    edges 8: timed 6, untimed 0, lost+flagged 2, bad+flagged 2 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-    resyncs after a loss 2: first event after it marked lost 2, NOT MARKED 0 (D-13)
+    cycle 246: changed 1 FAULT
+    cycle 286: changed 1 LOST
+    fault 1 torn 1 overflow 2 ptr_resets 9
+    edges 10: timed 7, untimed 0, lost+flagged 3, bad+flagged 3 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    resyncs after a loss 3: first event after it marked lost 3, NOT MARKED 0 (D-13)
     |}]
 ;;
 
