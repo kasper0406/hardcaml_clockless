@@ -706,6 +706,34 @@ let%expect_test "enabling and disabling a high pin creates no phantom edge" =
     |}]
 ;;
 
+let%expect_test "a continuously toggling disabled pin does not wedge resync" =
+  (* Pin 3 is disabled and toggles every cycle; pins 0..2 are enabled and
+     pin 0 toggles three times. Resync must complete and capture pin 0. *)
+  let enable _ = 0b0111 in
+  let noise =
+    List.init 140 ~f:(fun c -> { Ref.time = ((c + 1) * spc) + 50; pin = 3 })
+  in
+  let signal =
+    List.map [ 40; 60; 80 ] ~f:(fun c -> { Ref.time = (c * spc) + 10; pin = 0 })
+  in
+  let edges = Ref.sort_edges (noise @ signal) in
+  let captures, _ =
+    Ref.captures ~initial:0 ~enabled:0b0111 ~merge_window ~swallow edges
+  in
+  let r = run ~enable ~captures ~edges ~cycles:150 () in
+  List.iter r.outs ~f:(fun { cycle; ev } ->
+    printf "cycle %3d: changed %x reconfig %x stale %x%s\n" cycle (b ev.changed)
+      (b ev.reconfig) (b ev.stale)
+      (if flagged ev then " FLAGGED" else ""));
+  print_status r.status r.counts;
+  [%expect {|
+    cycle  46: changed 1 reconfig 0 stale 0
+    cycle  66: changed 1 reconfig 0 stale 0
+    cycle  86: changed 1 reconfig 0 stale 0
+    status: fault 0 (0) overflow 0 (0) lost_edge 0 (0) level_mismatch 0 (0) merge_error 0 (0) empty 0 stale 0 resyncing 0
+    |}]
+;;
+
 (* --- 7. Cells mode: hierarchy, naming, protection ------------------------ *)
 
 let%expect_test "cells mode: module protoemu_pin_capture, stable dont_touch instances" =
