@@ -555,6 +555,43 @@ let%expect_test "metastability with positive hold: time never runs backwards" =
   [%expect {| metastable captures: 200 of 200; resolved before the D transition: 0; Q times out of order: 0 |}]
 ;;
 
+let%expect_test "hold window: fast post-edge D transition after a slow prior D edge is caught" =
+  (* At clk_slew = 1.0 ns, a slow prior D edge (1.0 ns) has negative hold
+     (-137 ps), while a fast falling D edge (0.02 ns) has aperture (+63.6,
+     +111.3) ps. The hold deadline must bound all data slews, not just the
+     previous D slew:
+     - at +90 ps (inside the fast aperture): must go metastable;
+     - at +30 ps (before the fast negative-setup lower bound): must capture V0. *)
+  let tl = force tlib in
+  let sim = Sim.create tl (flop_circuit tl.library) in
+  Sim.set_input sim "rst_n" V1 ~at:0;
+  Sim.set_input sim "clk" V0 ~at:0;
+  Sim.set_input sim "d" V0 ~at:0;
+  let clk_edge t =
+    Sim.set_input sim "clk" V1 ~at:t ~slew:1.0;
+    Sim.set_input sim "clk" V0 ~at:(t + Sim.of_ns 5.) ~slew:1.0
+  in
+  (* Cycle 0: latch V1 with a slow rising D edge (1.0 ns slew). *)
+  let e0 = Sim.of_ns 10. in
+  Sim.set_input sim "d" V1 ~at:(Sim.of_ns 5.) ~slew:1.0;
+  clk_edge e0;
+  (* Cycle 1: prior D slew is 1.0 ns; fast falling D (0.02 ns) arrives at +90 ps. *)
+  let e1 = Sim.of_ns 20. in
+  clk_edge e1;
+  Sim.set_input sim "d" V0 ~at:(e1 + Sim.of_ps 90.) ~slew:0.02;
+  (* Cycle 2: load V1 slowly again, then fast falling D (0.02 ns) at +30 ps. *)
+  let e2 = Sim.of_ns 30. in
+  Sim.set_input sim "d" V1 ~at:(Sim.of_ns 26.) ~slew:1.0;
+  clk_edge e2;
+  Sim.set_input sim "d" V0 ~at:(e2 + Sim.of_ps 30.) ~slew:0.02;
+  Sim.run_until sim (Sim.of_ns 34.);
+  let metas = Sim.metastable_events sim in
+  let has_meta t = List.exists metas ~f:(fun m -> m.edge_time = t) in
+  printf "e0 meta=%b; e1 (+90ps fast after slow) meta=%b; e2 (+30ps fast after slow) meta=%b q=%c\n"
+    (has_meta e0) (has_meta e1) (has_meta e2) (Sim.Value.to_char (Sim.value sim "q"));
+  [%expect {| e0 meta=false; e1 (+90ps fast after slow) meta=true; e2 (+30ps fast after slow) meta=false q=0 |}]
+;;
+
 let%expect_test "metastability: resolution times exponential with tau, values fair" =
   let ol = force olib in
   let n = 4000 in
