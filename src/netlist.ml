@@ -272,8 +272,10 @@ let parse_modules text =
            | _ -> names (nm :: acc))
         | _ -> List.rev (nm :: acc)
       in
-      declare (names []) r;
-      ignore stop
+      let nms = names [] in
+      declare nms r;
+      ignore stop;
+      nms
     in
     (* Header: non-ANSI port names, or ANSI declarations. *)
     if is_sym '#' (peek ()) then fail "module parameters are not supported";
@@ -288,7 +290,7 @@ let parse_modules text =
           ports ()
         | Some (Id ("input" | "output" | "inout")) ->
           ignore (next () : token);
-          decl ~stop:')';
+          ignore (decl ~stop:')' : string list);
           ports ()
         | Some (Id _) ->
           ignore (next () : token);
@@ -323,9 +325,17 @@ let parse_modules text =
     let rec items () =
       match next () with
       | Id "endmodule" -> ()
-      | Id ("input" | "output" | "inout" | "wire" | "reg" | "tri" | "supply0" | "supply1") ->
-        decl ~stop:';';
+      | Id ("input" | "output" | "inout" | "wire" | "reg" | "tri") ->
+        ignore (decl ~stop:';' : string list);
         expect_sym ';';
+        items ()
+      | Id (("supply0" | "supply1") as kw) ->
+        let c = if String.equal kw "supply0" then "1'b0" else "1'b1" in
+        let nms = decl ~stop:';' in
+        expect_sym ';';
+        List.iter nms ~f:(fun nm ->
+          let bs = bits_of nm in
+          m.assigns <- (bs, List.map bs ~f:(fun _ -> c)) :: m.assigns);
         items ()
       | Id "assign" ->
         let rec one () =

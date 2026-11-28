@@ -190,15 +190,15 @@ let time_unit_ns lib =
   | Some s ->
     let s = String.lowercase (String.strip s) in
     let num, unit_ =
-      String.lsplit2 s ~on:'n'
-      |> Option.map ~f:(fun (n, _) -> n, 1.)
-      |> Option.value_or_thunk ~default:(fun () ->
-        match String.chop_suffix s ~suffix:"ps" with
-        | Some n -> n, 1e-3
-        | None ->
-          (match String.chop_suffix s ~suffix:"us" with
-           | Some n -> n, 1e3
-           | None -> raise_s [%message "unsupported time_unit" (s : string)]))
+      match String.chop_suffix s ~suffix:"ns" with
+      | Some n -> n, 1.
+      | None ->
+        (match String.chop_suffix s ~suffix:"ps" with
+         | Some n -> n, 1e-3
+         | None ->
+           (match String.chop_suffix s ~suffix:"us" with
+            | Some n -> n, 1e3
+            | None -> raise_s [%message "unsupported time_unit" (s : string)]))
     in
     Float.of_string num *. unit_
 ;;
@@ -406,7 +406,13 @@ let cell_of_group ~templates ~time ~cap ~default_cap (logic : Cell_library.Cell.
     List.filter_map pins ~f:(fun p ->
       match dir p with
       | Some ("input" | "inout") ->
-        let mpw = List.filter (arcs_of p) ~f:(fun a -> String.equal a.timing_type "min_pulse_width") in
+        let pin_name = Liberty.group_name p in
+        let mpw =
+          List.filter_map (Liberty.groups p "timing") ~f:(fun tg ->
+            if Option.equal String.equal (Liberty.attr tg "timing_type") (Some "min_pulse_width")
+            then Some (arc ~templates ~time ~cap ~cell tg ~related_pin:pin_name)
+            else None)
+        in
         let const name =
           Option.map (Liberty.attr p name) ~f:(fun v ->
             { Table.index_1 = [| 0. |]; index_2 = [| 0. |]; values = [| [| Float.of_string v *. time |] |] })
