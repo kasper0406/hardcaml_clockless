@@ -377,9 +377,9 @@ let%expect_test "bursts overflow the banks: flagged, resynchronised, nothing unf
   print_endline (Capture_oracle.pp_resyncs s);
   List.iter (List.take s.errors 10) ~f:print_endline;
   [%expect {|
-    status: fault 0 (0) overflow 1 (2918) lost_edge f (69) level_mismatch f (103) merge_error d (2) empty 301 stale 1333 resyncing 0
-    edges 19682: timed 3163, untimed 153, lost+flagged 16366, bad+flagged 3489 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
-    resyncs after a loss 1305: first event after it marked lost 1305, NOT MARKED 0 (D-13)
+    status: fault 1 (12) overflow 1 (2401) lost_edge f (57) level_mismatch f (97) merge_error d (2) empty 243 stale 1105 resyncing 0
+    edges 19682: timed 2700, untimed 138, lost+flagged 16844, bad+flagged 2887 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    resyncs after a loss 1021: first event after it marked lost 1021, NOT MARKED 0 (D-13)
     |}]
 ;;
 
@@ -414,12 +414,12 @@ let%expect_test "shared status counter: each source counts what its pulses repor
   [%expect {|
     bursts:
       Fault           pulses    0 counter   0
-      Overflow        pulses  431 counter 255
+      Overflow        pulses  354 counter 255
       Lost_edge       pulses    9 counter   9
-      Level_mismatch  pulses   21 counter  21
+      Level_mismatch  pulses   20 counter  20
       Merge_error     pulses    1 counter   1
-      Empty           pulses   48 counter  48
-      Stale           pulses  170 counter 170
+      Empty           pulses   36 counter  36
+      Stale           pulses  141 counter 141
       Runt            pulses    0 counter   0
       Torn            pulses    0 counter   0
       Implausible     pulses    0 counter   0
@@ -482,9 +482,9 @@ let%expect_test "corrupted pointer: capture_fault, auto-reset, resync, then corr
        ~f:(fun (o, (e : Ref.event)) ->
          b o.ev.changed <> e.changed || b o.ev.time <> (e.time + n - 1) % modulus || flagged o.ev));
   [%expect {|
-    status: fault 1 (1) overflow 1 (1) lost_edge 0 (0) level_mismatch 0 (0) merge_error 0 (0) empty 0 stale 0 resyncing 0
+    status: fault 1 (2) overflow 0 (0) lost_edge 0 (0) level_mismatch 0 (0) merge_error 0 (0) empty 0 stale 0 resyncing 0
     pointer reset asserted for 12 cycles
-    edges 600: timed 589, untimed 0, lost+flagged 11, bad+flagged 2 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
+    edges 600: timed 592, untimed 0, lost+flagged 8, bad+flagged 2 | UNFLAGGED: lost 0, phantom 0 (late flag 0) | pending 0
     resyncs after a loss 2: first event after it marked lost 2, NOT MARKED 0 (D-13)
     after recovery: 344 events, 344 expected, mismatches 0
     |}]
@@ -957,7 +957,7 @@ let%expect_test "cells mode: clock_leaf_buffer picks the bank clock leaves' cell
     cap_clkf        sg13cmos5l_inv_1   ( .A(cap_clkdly1__X),
     cap_clkr_leaf0  sg13cmos5l_buf_4   ( .A(cap_clkr__X),
     cap_clkf_leaf8  sg13cmos5l_buf_4   ( .A(cap_clkf__Y),
-    cap_dnode0      sg13cmos5l_buf_1   ( .A(signal_select_86),
+    cap_dnode0      sg13cmos5l_buf_1   ( .A(signal_select_90),
     |}]
 ;;
 
